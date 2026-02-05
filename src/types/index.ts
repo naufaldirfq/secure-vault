@@ -28,4 +28,14 @@ export interface User {
   masterPasswordHash: string;
 }
 
-export type ViewMode = 'auth' | 'dashboard';
+export type ViewMode = 'mode-select' | 'local-auth' | 'cloud-auth' | 'dashboard';
+
+export type StorageMode = 'local' | 'cloud';
+
+export interface CloudVault {
+  userId: string;
+  encryptedCredentials: string; // JSON string of encrypted Credential[]
+  masterPasswordHash: string;   // PBKDF2 hash
+  lastSyncedAt: number;
+  version: number;
+}

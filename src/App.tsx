@@ -4,7 +4,7 @@ import {
   Shield, Lock, Key, Star,
   Plus, Search, Eye, EyeOff, Copy, Trash2, Edit2,
   LogOut, Cloud, Check,
-  RefreshCw, Sparkles
+  RefreshCw, Sparkles, Settings, HardDrive
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -15,7 +15,8 @@ import { Slider } from '@/components/ui/slider';
 import { toast } from 'sonner';
 import type { Credential, CredentialCategory, ViewMode } from '@/types';
 import { encryptionService } from '@/lib/encryption';
-import { storageService } from '@/lib/storage';
+import { unifiedStorageService } from '@/lib/unifiedStorage';
+import { firebaseAuthService } from '@/lib/firebaseAuth';
 import {
   generatePassword,
   generateApiKey,
@@ -23,6 +24,9 @@ import {
   calculatePasswordStrength,
   getPasswordStrengthLabel
 } from '@/lib/passwordGenerator';
+import { ModeSelection } from '@/components/ModeSelection';
+import { CloudAuth } from '@/components/CloudAuth';
+import { SettingsDialog } from '@/components/SettingsDialog';
 import './App.css';
 
 // Animation variants
@@ -32,54 +36,54 @@ const fadeIn = {
   exit: { opacity: 0, y: -20 }
 };
 
-// Auth Page Component
-interface AuthPageProps {
+// Local Auth Page Component
+interface LocalAuthPageProps {
   isSetup: boolean;
   masterPassword: string;
   setMasterPassword: (password: string) => void;
   confirmPassword: string;
   setConfirmPassword: (password: string) => void;
   onSubmit: () => void;
+  onBack: () => void;
 }
 
-const AuthPage = ({ isSetup, masterPassword, setMasterPassword, confirmPassword, setConfirmPassword, onSubmit }: AuthPageProps) => {
+const LocalAuthPage = ({ isSetup, masterPassword, setMasterPassword, confirmPassword, setConfirmPassword, onSubmit, onBack }: LocalAuthPageProps) => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     e.stopPropagation();
     onSubmit();
   };
 
-  const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    e.preventDefault();
-    setMasterPassword(e.target.value);
-  };
-
-  const handleConfirmChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    e.preventDefault();
-    setConfirmPassword(e.target.value);
-  };
-
   return (
     <div className="min-h-screen pixel-grid-bg flex items-center justify-center p-6">
       <div className="w-full max-w-md">
+        {/* Back Button */}
+        <button
+          onClick={onBack}
+          className="mb-6 flex items-center gap-2 text-pixel-text-muted hover:text-pixel-text transition-colors font-pixel-alt text-lg"
+        >
+          <ArrowLeft className="w-5 h-5" />
+          Back to Mode Selection
+        </button>
+
         {/* Pixel Card */}
         <div className="bg-pixel-card p-8" style={{
           boxShadow: '-6px 0 0 0 #3a4055, 6px 0 0 0 #3a4055, 0 -6px 0 0 #3a4055, 0 6px 0 0 #3a4055'
         }}>
           <div className="text-center mb-8">
             {/* Pixel Icon Box */}
-            <div className="w-20 h-20 mx-auto mb-6 flex items-center justify-center bg-pixel-green" style={{
-              boxShadow: '-4px 0 0 0 #22c55e, 4px 0 0 0 #22c55e, 0 -4px 0 0 #22c55e, 0 4px 0 0 #22c55e'
+            <div className="w-20 h-20 mx-auto mb-6 flex items-center justify-center bg-pixel-cyan" style={{
+              boxShadow: '-4px 0 0 0 #06b6d4, 4px 0 0 0 #06b6d4, 0 -4px 0 0 #06b6d4, 0 4px 0 0 #06b6d4'
             }}>
-              <Shield className="w-10 h-10 text-pixel-bg-dark" />
+              <HardDrive className="w-10 h-10 text-pixel-bg-dark" />
             </div>
             <h2 className="text-xl font-pixel text-pixel-text mb-4 leading-relaxed">
-              {isSetup ? 'WELCOME BACK' : 'CREATE VAULT'}
+              {isSetup ? 'WELCOME BACK' : 'CREATE LOCAL VAULT'}
             </h2>
             <p className="text-pixel-text-muted font-pixel-alt text-xl">
               {isSetup
                 ? 'Enter master password to unlock'
-                : 'Set up a master password to secure your data'}
+                : 'Set up a master password to secure your data locally'}
             </p>
           </div>
 
@@ -90,9 +94,9 @@ const AuthPage = ({ isSetup, masterPassword, setMasterPassword, confirmPassword,
                 type="password"
                 placeholder="Enter your master password"
                 value={masterPassword}
-                onChange={handlePasswordChange}
+                onChange={(e) => setMasterPassword(e.target.value)}
                 autoComplete="off"
-                className="w-full h-12 px-4 bg-pixel-bg-dark border-4 border-pixel-card-border text-pixel-text placeholder:text-pixel-text-muted outline-none focus:border-pixel-green font-pixel-alt text-lg"
+                className="w-full h-12 px-4 bg-pixel-bg-dark border-4 border-pixel-card-border text-pixel-text placeholder:text-pixel-text-muted outline-none focus:border-pixel-cyan font-pixel-alt text-lg"
               />
             </div>
             {!isSetup && (
@@ -102,17 +106,17 @@ const AuthPage = ({ isSetup, masterPassword, setMasterPassword, confirmPassword,
                   type="password"
                   placeholder="Confirm your master password"
                   value={confirmPassword}
-                  onChange={handleConfirmChange}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
                   autoComplete="off"
-                  className="w-full h-12 px-4 bg-pixel-bg-dark border-4 border-pixel-card-border text-pixel-text placeholder:text-pixel-text-muted outline-none focus:border-pixel-green font-pixel-alt text-lg"
+                  className="w-full h-12 px-4 bg-pixel-bg-dark border-4 border-pixel-card-border text-pixel-text placeholder:text-pixel-text-muted outline-none focus:border-pixel-cyan font-pixel-alt text-lg"
                 />
               </div>
             )}
             <button
               type="submit"
-              className="w-full h-12 mt-4 bg-pixel-green text-pixel-bg-dark font-semibold uppercase tracking-wider transition-all hover:brightness-110 active:translate-y-1"
+              className="w-full h-12 mt-4 bg-pixel-cyan text-pixel-bg-dark font-semibold uppercase tracking-wider transition-all hover:brightness-110 active:translate-y-1"
               style={{
-                boxShadow: '-4px 0 0 0 #22c55e, 4px 0 0 0 #22c55e, 0 -4px 0 0 #22c55e, 0 4px 0 0 #22c55e, 0 8px 0 0 #16a34a'
+                boxShadow: '-4px 0 0 0 #06b6d4, 4px 0 0 0 #06b6d4, 0 -4px 0 0 #06b6d4, 0 4px 0 0 #06b6d4, 0 8px 0 0 #0891b2'
               }}
             >
               <span className="font-pixel text-xs">
@@ -120,6 +124,102 @@ const AuthPage = ({ isSetup, masterPassword, setMasterPassword, confirmPassword,
               </span>
             </button>
           </form>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Cloud Master Password Setup Component
+interface CloudMasterPasswordProps {
+  masterPassword: string;
+  setMasterPassword: (password: string) => void;
+  confirmPassword: string;
+  setConfirmPassword: (password: string) => void;
+  onSubmit: () => void;
+  onBack: () => void;
+  isNewVault: boolean;
+}
+
+const CloudMasterPassword = ({ masterPassword, setMasterPassword, confirmPassword, setConfirmPassword, onSubmit, onBack, isNewVault }: CloudMasterPasswordProps) => {
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSubmit();
+  };
+
+  return (
+    <div className="min-h-screen pixel-grid-bg flex items-center justify-center p-6">
+      <div className="w-full max-w-md">
+        <button
+          onClick={onBack}
+          className="mb-6 flex items-center gap-2 text-pixel-text-muted hover:text-pixel-text transition-colors font-pixel-alt text-lg"
+        >
+          <ArrowLeft className="w-5 h-5" />
+          Back
+        </button>
+
+        <div className="bg-pixel-card p-8" style={{
+          boxShadow: '-6px 0 0 0 #3a4055, 6px 0 0 0 #3a4055, 0 -6px 0 0 #3a4055, 0 6px 0 0 #3a4055'
+        }}>
+          <div className="text-center mb-8">
+            <div className="w-20 h-20 mx-auto mb-6 flex items-center justify-center bg-pixel-purple" style={{
+              boxShadow: '-4px 0 0 0 #a855f7, 4px 0 0 0 #a855f7, 0 -4px 0 0 #a855f7, 0 4px 0 0 #a855f7'
+            }}>
+              <Shield className="w-10 h-10 text-pixel-bg-dark" />
+            </div>
+            <h2 className="text-xl font-pixel text-pixel-text mb-4 leading-relaxed">
+              {isNewVault ? 'SET MASTER PASSWORD' : 'ENTER MASTER PASSWORD'}
+            </h2>
+            <p className="text-pixel-text-muted font-pixel-alt text-xl">
+              {isNewVault
+                ? 'Create a master password to encrypt your vault'
+                : 'Your vault is encrypted. Enter your master password to unlock.'}
+            </p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-6">
+            <div className="space-y-3">
+              <Label className="text-pixel-text font-pixel-alt text-lg">
+                {isNewVault ? 'Master Password' : 'Master Password'}
+              </Label>
+              <input
+                type="password"
+                placeholder={isNewVault ? 'Create master password' : 'Enter master password'}
+                value={masterPassword}
+                onChange={(e) => setMasterPassword(e.target.value)}
+                autoComplete="off"
+                className="w-full h-12 px-4 bg-pixel-bg-dark border-4 border-pixel-card-border text-pixel-text placeholder:text-pixel-text-muted outline-none focus:border-pixel-purple font-pixel-alt text-lg"
+              />
+            </div>
+            {isNewVault && (
+              <div className="space-y-3">
+                <Label className="text-pixel-text font-pixel-alt text-lg">Confirm Password</Label>
+                <input
+                  type="password"
+                  placeholder="Confirm your master password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  autoComplete="off"
+                  className="w-full h-12 px-4 bg-pixel-bg-dark border-4 border-pixel-card-border text-pixel-text placeholder:text-pixel-text-muted outline-none focus:border-pixel-purple font-pixel-alt text-lg"
+                />
+              </div>
+            )}
+            <button
+              type="submit"
+              className="w-full h-12 mt-4 bg-pixel-purple text-pixel-bg-dark font-semibold uppercase tracking-wider transition-all hover:brightness-110 active:translate-y-1"
+              style={{
+                boxShadow: '-4px 0 0 0 #a855f7, 4px 0 0 0 #a855f7, 0 -4px 0 0 #a855f7, 0 4px 0 0 #a855f7, 0 8px 0 0 #9333ea'
+              }}
+            >
+              <span className="font-pixel text-xs">
+                {isNewVault ? 'CREATE VAULT' : 'UNLOCK VAULT'}
+              </span>
+            </button>
+          </form>
+
+          <p className="text-center text-pixel-text-muted font-pixel-alt text-sm mt-6">
+            <span className="text-pixel-green">🔒</span> This password encrypts your data before it leaves your device.
+          </p>
         </div>
       </div>
     </div>
@@ -167,6 +267,7 @@ interface DashboardProps {
   selectedCategory: CredentialCategory | 'all';
   setSelectedCategory: (category: CredentialCategory | 'all') => void;
   onLogout: () => void;
+  onOpenSettings: () => void;
   filteredCredentials: Credential[];
   showPassword: Record<string, boolean>;
   togglePasswordVisibility: (id: string) => void;
@@ -174,6 +275,7 @@ interface DashboardProps {
   onEditCredential: (credential: Credential) => void;
   onDeleteCredential: (id: string) => void;
   onAddCredential: () => void;
+  isCloudMode: boolean;
   // Dialog props
   isAddDialogOpen: boolean;
   setIsAddDialogOpen: (open: boolean) => void;
@@ -214,6 +316,7 @@ const Dashboard = ({
   selectedCategory,
   setSelectedCategory,
   onLogout,
+  onOpenSettings,
   filteredCredentials,
   showPassword,
   togglePasswordVisibility,
@@ -221,6 +324,7 @@ const Dashboard = ({
   onEditCredential,
   onDeleteCredential,
   onAddCredential,
+  isCloudMode,
   isAddDialogOpen,
   setIsAddDialogOpen,
   isGeneratorOpen,
@@ -261,7 +365,15 @@ const Dashboard = ({
               }}>
                 <Shield className="w-6 h-6 text-pixel-bg-dark" />
               </div>
-              <span className="text-lg font-pixel text-pixel-text hidden sm:block tracking-wider">SECUREVAULT</span>
+              <div className="hidden sm:block">
+                <span className="text-lg font-pixel text-pixel-text tracking-wider">SECUREVAULT</span>
+                {isCloudMode && (
+                  <div className="flex items-center gap-1 text-pixel-purple">
+                    <Cloud className="w-3 h-3" />
+                    <span className="text-xs font-pixel-alt">Cloud</span>
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="flex-1 max-w-md">
@@ -282,6 +394,12 @@ const Dashboard = ({
                 className="w-12 h-12 flex items-center justify-center bg-pixel-card border-2 border-pixel-card-border text-pixel-text-muted hover:text-pixel-text transition-colors"
               >
                 <RefreshCw className="w-5 h-5" />
+              </button>
+              <button
+                onClick={onOpenSettings}
+                className="w-12 h-12 flex items-center justify-center bg-pixel-card border-2 border-pixel-card-border text-pixel-text-muted hover:text-pixel-text transition-colors"
+              >
+                <Settings className="w-5 h-5" />
               </button>
               <button
                 onClick={onLogout}
@@ -791,8 +909,11 @@ const Dashboard = ({
   );
 };
 
+// Import ArrowLeft for back buttons
+import { ArrowLeft } from 'lucide-react';
+
 function App() {
-  const [viewMode, setViewMode] = useState<ViewMode>('auth');
+  const [viewMode, setViewMode] = useState<ViewMode>('mode-select');
   const [masterPassword, setMasterPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isSetup, setIsSetup] = useState(false);
@@ -803,6 +924,9 @@ function App() {
   const [editingCredential, setEditingCredential] = useState<Credential | null>(null);
   const [showPassword, setShowPassword] = useState<Record<string, boolean>>({});
   const [isGeneratorOpen, setIsGeneratorOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isCloudNewVault, setIsCloudNewVault] = useState(false);
+  const [isFirebaseAuthComplete, setIsFirebaseAuthComplete] = useState(false);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -825,15 +949,45 @@ function App() {
   });
   const [generatedPassword, setGeneratedPassword] = useState('');
 
+  // Initialize app state
   useEffect(() => {
-    const hasMaster = storageService.hasMasterPassword();
-    setIsSetup(hasMaster);
-    if (hasMaster && storageService.isSessionActive()) {
-      setViewMode('auth');
-    }
+    const initializeApp = async () => {
+      const hasLocalVault = unifiedStorageService.hasLocalVault();
+      const isCloudMode = unifiedStorageService.isCloudMode();
+
+      if (isCloudMode) {
+        // Check if Firebase user is authenticated
+        const unsubscribe = firebaseAuthService.onAuthStateChanged(async (user) => {
+          if (user) {
+            const hasCloudVault = await unifiedStorageService.hasCloudVault();
+            setIsSetup(hasCloudVault);
+            setIsCloudNewVault(!hasCloudVault);
+            setIsFirebaseAuthComplete(true);
+            setViewMode('cloud-auth');
+          } else {
+            // Not authenticated, go to mode select
+            setIsFirebaseAuthComplete(false);
+            setViewMode('mode-select');
+          }
+          unsubscribe();
+        });
+      } else if (hasLocalVault) {
+        setIsSetup(true);
+        if (unifiedStorageService.isSessionActive()) {
+          setViewMode('local-auth');
+        } else {
+          setViewMode('local-auth');
+        }
+      } else {
+        setViewMode('mode-select');
+      }
+    };
+
+    initializeApp();
   }, []);
 
-  const handleSetup = () => {
+  // Local mode handlers
+  const handleLocalSetup = () => {
     if (masterPassword.length < 8) {
       toast.error('Password must be at least 8 characters');
       return;
@@ -843,48 +997,111 @@ function App() {
       return;
     }
 
-    const hash = encryptionService.hashPassword(masterPassword);
-    storageService.setMasterPasswordHash(hash);
+    unifiedStorageService.setMode('local');
+    unifiedStorageService.setMasterPassword(masterPassword);
     encryptionService.setMasterKey(masterPassword);
-    storageService.setSessionActive(true);
+    unifiedStorageService.setSessionActive(true);
     setIsSetup(true);
     setViewMode('dashboard');
-    toast.success('Vault created successfully!');
+    toast.success('Local vault created successfully!');
   };
 
-  const handleLogin = () => {
-    if (storageService.verifyMasterPassword(masterPassword)) {
+  const handleLocalLogin = async () => {
+    const isValid = await unifiedStorageService.verifyMasterPassword(masterPassword);
+    if (isValid) {
       encryptionService.setMasterKey(masterPassword);
-      storageService.setSessionActive(true);
+      unifiedStorageService.setSessionActive(true);
       setViewMode('dashboard');
-      loadCredentials();
+      await loadCredentials();
       toast.success('Welcome back!');
     } else {
       toast.error('Incorrect password');
     }
   };
 
+  // Cloud mode handlers
+  const handleCloudVaultExists = () => {
+    setIsSetup(true);
+    setIsCloudNewVault(false);
+    setIsFirebaseAuthComplete(true);
+  };
+
+  const handleCloudNewVault = () => {
+    setIsSetup(false);
+    setIsCloudNewVault(true);
+    setIsFirebaseAuthComplete(true);
+  };
+
+  const handleCloudMasterPasswordSubmit = async () => {
+    // Always set cloud mode first so verifyMasterPassword knows to check cloud
+    unifiedStorageService.setMode('cloud');
+
+    if (isCloudNewVault) {
+      // Creating new cloud vault
+      if (masterPassword.length < 8) {
+        toast.error('Password must be at least 8 characters');
+        return;
+      }
+      if (masterPassword !== confirmPassword) {
+        toast.error('Passwords do not match');
+        return;
+      }
+
+      await unifiedStorageService.setMasterPassword(masterPassword);
+      encryptionService.setMasterKey(masterPassword);
+      unifiedStorageService.setSessionActive(true);
+      setIsSetup(true);
+      setViewMode('dashboard');
+      toast.success('Cloud vault created successfully!');
+    } else {
+      // Unlocking existing cloud vault
+      try {
+        const isValid = await unifiedStorageService.verifyMasterPassword(masterPassword);
+        if (isValid) {
+          encryptionService.setMasterKey(masterPassword);
+          unifiedStorageService.setSessionActive(true);
+          setViewMode('dashboard');
+          await loadCredentials();
+          toast.success('Welcome back!');
+        } else {
+          toast.error('Incorrect master password');
+        }
+      } catch (error) {
+        toast.error('Failed to verify password. Please try again.');
+        console.error('Verification error:', error);
+      }
+    }
+  };
+
   const handleLogout = () => {
     encryptionService.clearMasterKey();
-    storageService.setSessionActive(false);
+    unifiedStorageService.setSessionActive(false);
     setMasterPassword('');
-    setViewMode('auth');
+    setConfirmPassword('');
+    setIsFirebaseAuthComplete(false);
+
+    if (unifiedStorageService.isCloudMode()) {
+      firebaseAuthService.signOut();
+      unifiedStorageService.setMode('local');
+    }
+
+    setViewMode('mode-select');
     setCredentials([]);
     toast.success('Logged out successfully');
   };
 
-  const loadCredentials = () => {
+  const loadCredentials = async () => {
     try {
-      const loaded = storageService.loadCredentials();
+      const loaded = await unifiedStorageService.loadCredentials();
       setCredentials(loaded);
     } catch {
       toast.error('Failed to load credentials');
     }
   };
 
-  const saveCredentials = (newCredentials: Credential[]) => {
+  const saveCredentials = async (newCredentials: Credential[]) => {
     try {
-      storageService.saveCredentials(newCredentials);
+      await unifiedStorageService.saveCredentials(newCredentials);
       setCredentials(newCredentials);
     } catch {
       toast.error('Failed to save credentials');
@@ -897,7 +1114,6 @@ function App() {
       return;
     }
 
-    // eslint-disable-next-line react-hooks/purity
     const now = Date.now();
     const newCredential: Credential = {
       id: editingCredential?.id || crypto.randomUUID(),
@@ -986,11 +1202,11 @@ function App() {
     return matchesSearch && matchesCategory;
   });
 
-  const handleAuthSubmit = () => {
+  const handleLocalAuthSubmit = () => {
     if (isSetup) {
-      handleLogin();
+      handleLocalLogin();
     } else {
-      handleSetup();
+      handleLocalSetup();
     }
   };
 
@@ -1000,17 +1216,76 @@ function App() {
     setIsAddDialogOpen(true);
   };
 
+  const handleSync = async () => {
+    await unifiedStorageService.saveCredentials(credentials);
+  };
+
+  const handleMigrationComplete = async () => {
+    await loadCredentials();
+  };
+
   return (
     <AnimatePresence mode="wait">
-      {viewMode === 'auth' && (
-        <AuthPage
-          key="auth"
+      {viewMode === 'mode-select' && (
+        <ModeSelection
+          key="mode-select"
+          onSelectLocal={() => {
+            unifiedStorageService.setMode('local');
+            const hasLocal = unifiedStorageService.hasLocalVault();
+            setIsSetup(hasLocal);
+            setViewMode('local-auth');
+          }}
+          onSelectCloud={() => {
+            unifiedStorageService.setMode('cloud');
+            setViewMode('cloud-auth');
+          }}
+        />
+      )}
+      {viewMode === 'local-auth' && (
+        <LocalAuthPage
+          key="local-auth"
           isSetup={isSetup}
           masterPassword={masterPassword}
           setMasterPassword={setMasterPassword}
           confirmPassword={confirmPassword}
           setConfirmPassword={setConfirmPassword}
-          onSubmit={handleAuthSubmit}
+          onSubmit={handleLocalAuthSubmit}
+          onBack={() => {
+            setMasterPassword('');
+            setConfirmPassword('');
+            setViewMode('mode-select');
+          }}
+        />
+      )}
+      {viewMode === 'cloud-auth' && !isFirebaseAuthComplete && (
+        <CloudAuth
+          key="cloud-auth"
+          onBack={() => {
+            setViewMode('mode-select');
+            setMasterPassword('');
+            setConfirmPassword('');
+            setIsFirebaseAuthComplete(false);
+          }}
+          onVaultExists={handleCloudVaultExists}
+          onNewVault={handleCloudNewVault}
+        />
+      )}
+      {viewMode === 'cloud-auth' && isFirebaseAuthComplete && !encryptionService.hasMasterKey() && (
+        <CloudMasterPassword
+          key="cloud-master"
+          masterPassword={masterPassword}
+          setMasterPassword={setMasterPassword}
+          confirmPassword={confirmPassword}
+          setConfirmPassword={setConfirmPassword}
+          onSubmit={handleCloudMasterPasswordSubmit}
+          onBack={() => {
+            setMasterPassword('');
+            setConfirmPassword('');
+            setIsFirebaseAuthComplete(false);
+            firebaseAuthService.signOut();
+            setViewMode('mode-select');
+          }}
+          isNewVault={isCloudNewVault}
         />
       )}
       {viewMode === 'dashboard' && (
@@ -1022,6 +1297,7 @@ function App() {
           selectedCategory={selectedCategory}
           setSelectedCategory={setSelectedCategory}
           onLogout={handleLogout}
+          onOpenSettings={() => setIsSettingsOpen(true)}
           filteredCredentials={filteredCredentials}
           showPassword={showPassword}
           togglePasswordVisibility={togglePasswordVisibility}
@@ -1029,6 +1305,7 @@ function App() {
           onEditCredential={handleEditCredential}
           onDeleteCredential={handleDeleteCredential}
           onAddCredential={handleAddClick}
+          isCloudMode={unifiedStorageService.isCloudMode()}
           isAddDialogOpen={isAddDialogOpen}
           setIsAddDialogOpen={setIsAddDialogOpen}
           isGeneratorOpen={isGeneratorOpen}
@@ -1045,6 +1322,14 @@ function App() {
           applyGeneratedPassword={applyGeneratedPassword}
         />
       )}
+      <SettingsDialog
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        credentials={credentials}
+        onSync={handleSync}
+        onSignOut={handleLogout}
+        onMigrationComplete={handleMigrationComplete}
+      />
     </AnimatePresence>
   );
 }
